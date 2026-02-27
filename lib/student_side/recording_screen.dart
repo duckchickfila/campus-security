@@ -6,7 +6,7 @@ import 'dart:math'; // for Haversine formula
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:http/http.dart' as http; // ✅ for Cloudinary upload
+import 'package:http/http.dart' as http; //  for Cloudinary upload
 import 'dart:convert';
 import 'demo_page.dart';
 import 'demo_page.dart'; // for navigation back to Demopage1
@@ -74,7 +74,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
     }
   }
 
-  /// ✅ Cloudinary upload helper
+  ///  Cloudinary upload helper
   Future<String?> _uploadVideoToCloudinary(File videoFile) async {
     const cloudName = "dthytnb9t"; // your Cloudinary cloud name
     const uploadPreset = "sos_upload"; // your unsigned preset
@@ -90,7 +90,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
 
     if (response.statusCode == 200) {
       final data = json.decode(resBody);
-      return data['secure_url']; // ✅ Cloudinary video URL
+      return data['secure_url']; //  Cloudinary video URL
     } else {
       debugPrint("❌ Cloudinary upload failed: $resBody");
       return null;
@@ -131,7 +131,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
       return;
     }
 
-    // ✅ Type-safe parsing
+    //  Type-safe parsing
     double parseDouble(dynamic val) {
       if (val == null) return 0.0;
       if (val is double) return val;
@@ -170,7 +170,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
       return;
     }
 
-    // 5️⃣ ✅ Student is within radius → continue existing SOS workflow
+    // 5️⃣  Student is within radius → continue existing SOS workflow
     if (_controller == null || _isRecording) return;
     await _controller!.startVideoRecording();
     setState(() => _isRecording = true);
@@ -304,7 +304,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
           'guardId': nearestGuard['user_id'],
         },
       );
-      debugPrint("✅ SOS notification triggered: ${response.data}");
+      debugPrint(" SOS notification triggered: ${response.data}");
     } catch (error) {
       debugPrint("❌ Failed to trigger SOS notification: $error");
     }

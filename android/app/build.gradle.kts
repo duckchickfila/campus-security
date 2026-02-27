@@ -1,36 +1,33 @@
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
     id("com.google.gms.google-services")
-    // END: FlutterFire Configuration
-    id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    kotlin("android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
 android {
     namespace = "com.demoapp"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+
+    // Compile against the highest SDK required by your plugins
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.demoapp"
+        // Raise minSdk to Flutter's minimum supported level for current plugins
+        minSdk = flutter.minSdkVersion
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+    }
 
     compileOptions {
-        // ✅ Enable Java 17 with desugaring
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
-        // ✅ use plain string instead of deprecated .toString()
         jvmTarget = "17"
-    }
-
-    defaultConfig {
-        applicationId = "com.demoapp"
-        minSdk = flutter.minSdkVersion  
-        targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
     }
 
     buildTypes {
@@ -45,6 +42,16 @@ flutter {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+    // Native Picovoice SDK (Kotlin DSL syntax)
+    implementation("ai.picovoice:porcupine-android:4.0.0")
+
+    // Kotlin stdlib
+    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.0")
+
+    // AndroidX examples (keep your real deps here)
+    implementation("androidx.core:core-ktx:1.10.1")
+    implementation("androidx.appcompat:appcompat:1.6.1")
+
+    // Desugaring
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.3")
 }

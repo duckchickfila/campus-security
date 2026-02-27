@@ -209,25 +209,45 @@ class _GuardReportViewerState extends State<GuardReportViewer> {
 
     if (isDate && value != null && value.isNotEmpty) {
       try {
-        // Parse ISO string with timezone
         final parsed = DateTime.tryParse(value);
         if (parsed != null) {
-          // Format as dd-MM-yyyy
-          displayValue = DateFormat('dd-MM-yyyy').format(parsed.toLocal());
+          displayValue =
+              DateFormat('dd-MM-yyyy').format(parsed.toLocal());
         }
       } catch (_) {
-        // fallback: show raw string
         displayValue = value;
       }
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: labelStyle),
-        const SizedBox(height: 6),
-        Text(displayValue, style: valueStyle),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+
+          Text(
+            label,
+            style: labelStyle,
+          ),
+
+          const SizedBox(height: 6),
+
+          Container(
+            width: double.infinity,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.grey),
+            ),
+            child: Text(
+              displayValue.isNotEmpty ? displayValue : '—',
+              style: valueStyle,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -392,319 +412,193 @@ class _GuardReportViewerState extends State<GuardReportViewer> {
     );
   }
 
- @override
+  @override
   Widget build(BuildContext context) {
-    final studentContact = widget.reportData['contact_number']?.toString();
+    final status = widget.reportData['status'] ?? 'pending';
 
     const labelStyle = TextStyle(
       fontSize: 20,
-      fontFamily: 'Inter',
       fontWeight: FontWeight.bold,
       color: Colors.black,
     );
 
     const valueStyle = TextStyle(
-      fontSize: 18,
-      fontFamily: 'Inter',
-      fontWeight: FontWeight.w600,
+      fontSize: 19,
+      fontWeight: FontWeight.w500,
       color: Colors.black87,
     );
 
-    const inputTextStyle = TextStyle(
-      fontSize: 20,
-      fontFamily: 'Inter',
-      fontWeight: FontWeight.bold,
-      color: Colors.black,
-    );
-
-    final status = widget.reportData['status'] ?? 'pending';
-    print("GuardReportViewer reportData: ${widget.reportData}");
-    print("Contact number field: ${widget.reportData['contact_number']}");
     return Scaffold(
       appBar: const GuardCustomAppBar(),
       body: SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () async {
-          setState(() {});
-        },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(), // REQUIRED
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Status row
-                Row(
-                  children: [
-                    Icon(
-                      status == 'resolved' ? Icons.check_circle : Icons.access_time,
-                      color: status == 'resolved' ? Colors.green : Colors.red,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      "Status: $status",
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
+        child: RefreshIndicator(
+          onRefresh: () async {
+            setState(() {});
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
-                if (status == 'resolved')
+                  const SizedBox(height: 24),
+
+                  /// Status Row
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(12),
+                      color: status == 'resolved'
+                          ? Colors.green.shade50
+                          : Colors.red.shade50,
+                      border: Border.all(
+                          color: status == 'resolved'
+                              ? Colors.green
+                              : Colors.red),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Text(
-                      "This report has been reviewed and cannot be edited.",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
-                      textAlign: TextAlign.center,
+                    child: Row(
+                      children: [
+                        Icon(
+                          status == 'resolved'
+                              ? Icons.check_circle
+                              : Icons.access_time,
+                          color: status == 'resolved'
+                              ? Colors.green
+                              : Colors.red,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          "Status : $status",
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
 
-                // SOS reports: resolved
-                if (widget.source == 'sos' && status == 'resolved') ...[
-                  _buildReadOnlyField('Student Name',
-                      widget.reportData['student_name'] ?? '', labelStyle, valueStyle),
-                  const SizedBox(height: 20),
-                  _buildReadOnlyField('Enrollment No',
-                      widget.reportData['enrollment_number'] ?? '', labelStyle, valueStyle),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
 
-                  // Contact number: always bind from schema
-                  _buildReadOnlyField(
-                    'Contact No',
-                    (widget.reportData['contact_number'] != null &&
-                            widget.reportData['contact_number'].toString().isNotEmpty)
-                        ? widget.reportData['contact_number'].toString()
-                        : 'N/A',
-                    labelStyle,
-                    valueStyle,
+                  /// Report Details Header
+                  Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
                   ),
-                  const SizedBox(height: 20),
-
-                  // Reverse-geocode lat/lng into readable address
-                  FutureBuilder<List<Placemark>>(
-                  future: placemarkFromCoordinates(
-                    double.tryParse(widget.reportData['lat']?.toString() ?? '0') ?? 0,
-                    double.tryParse(widget.reportData['lng']?.toString() ?? '0') ?? 0,
+                  child: const Text(
+                    "Report Details",
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  builder: (context, snapshot) {
-                    String locationText = "${widget.reportData['lat']}, ${widget.reportData['lng']}"; // default fallback
-
-                    if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-                      final place = snapshot.data!.first;
-
-                      // Build a readable string using available fields
-                      final parts = [
-                        place.name,
-                        place.locality,
-                        place.subLocality,
-                        place.subAdministrativeArea,
-                        place.administrativeArea,
-                        place.country,
-                      ].where((part) => part != null && part!.isNotEmpty).toList();
-
-                      if (parts.isNotEmpty) {
-                        locationText = parts.join(", ");
-                      }
-                    }
-
-                    return _buildReadOnlyField('Location', locationText, labelStyle, valueStyle);
-                  },
                 ),
-                  const SizedBox(height: 20),
 
-                  _buildReadOnlyField(
-                    'Created At',
-                    widget.reportData['created_at'] != null
-                        ? DateFormat('dd-MM-yyyy')
-                            .format(DateTime.parse(widget.reportData['created_at']))
-                        : '',
-                    labelStyle,
-                    valueStyle,
+                  const SizedBox(height: 16),
+
+                  /// Student Details Container
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.grey),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+
+                        _buildReadOnlyField(
+                            'Student Name',
+                            widget.reportData['student_name'],
+                            labelStyle,
+                            valueStyle),
+
+                        const SizedBox(height: 18),
+
+                        _buildReadOnlyField(
+                            'Enrollment No',
+                            widget.reportData['enrollment_number'],
+                            labelStyle,
+                            valueStyle),
+
+                        const SizedBox(height: 18),
+
+                        _buildReadOnlyField(
+                            'Location',
+                            widget.reportData['location'],
+                            labelStyle,
+                            valueStyle),
+
+                        const SizedBox(height: 18),
+
+                        _buildReadOnlyField(
+                            'Date',
+                            _formatDate((widget.reportData['created_at'] ??
+                                    widget.reportData['date'])
+                                ?.toString()),
+                            labelStyle,
+                            valueStyle),
+
+                        const SizedBox(height: 18),
+
+                        _buildReadOnlyField(
+                            'Details',
+                            widget.reportData['details'],
+                            labelStyle,
+                            valueStyle),
+
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 20),
 
-                  // Video preview
-                  if (widget.reportData['video_url'] != null) ...[
-                    const Text('Evidence Video:', style: labelStyle),
-                    const SizedBox(height: 8),
+                  const SizedBox(height: 24),
+
+                  /// Attachments Section (Own Container)
+                  if (widget.reportData['attachments'] != null)
                     Container(
-                      width: MediaQuery.of(context).size.width * 0.95,
-                      margin: const EdgeInsets.symmetric(vertical: 20),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.black,
-                        borderRadius: BorderRadius.circular(12),
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey),
                       ),
-                      clipBehavior: Clip.hardEdge,
-                      child: _buildVideoPlayer(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            "Attachments",
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+
+                          const SizedBox(height: 10),
+
+                          _buildAttachmentPreviews(
+                              widget.reportData['attachments']),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 20),
-                  ],
 
-                  if (widget.reportData['guard_attachments'] != null) ...[
-                    const Text('Guard Attachments:', style: labelStyle),
-                    const SizedBox(height: 8),
-                    _buildAttachmentPreviews(widget.reportData['guard_attachments']),
-                    const SizedBox(height: 20),
-                  ],
+                  const SizedBox(height: 24),
 
-                  const Text('Remarks:', style: labelStyle),
-                  const SizedBox(height: 8),
-                  Text(widget.reportData['resolution_remarks'] ?? 'No remarks',
-                      style: valueStyle),
-                ]
-
-                // SOS reports: pending
-                else if (widget.source == 'sos') ...[
-                  _buildReadOnlyField('Student Name', widget.reportData['student_name'],
-                      labelStyle, valueStyle),
-                  const SizedBox(height: 20),
-                  _buildReadOnlyField('Enrollment No',
-                      widget.reportData['enrollment_number'], labelStyle, valueStyle),
-                  const SizedBox(height: 20),
-                  _buildReadOnlyField('Contact No', widget.reportData['contact_number'],
-                      labelStyle, valueStyle),
-                  const SizedBox(height: 20),
-                  _buildReadOnlyField(
-                      'Location', widget.reportData['location'], labelStyle, valueStyle),
-                  const SizedBox(height: 20),
-                  _buildReadOnlyField(
-                    'Created At',
-                    widget.reportData['created_at'] != null
-                        ? _formatDate(widget.reportData['created_at']?.toString())
-                        : '',
-                    labelStyle,
-                    valueStyle,
-                  ),
-                  const SizedBox(height: 20),
-
-                  if (widget.reportData['video_url'] != null) ...[
-                    const Text('Evidence Video:', style: labelStyle),
-                    const SizedBox(height: 8),
-                    AspectRatio(
-                      aspectRatio: _videoController != null &&
-                              _videoController!.value.isInitialized
-                          ? _videoController!.value.aspectRatio
-                          : 16 / 9,
-                      child: _videoController != null &&
-                              _videoController!.value.isInitialized
-                          ? Stack(
-                              alignment: Alignment.bottomCenter,
-                              children: [
-                                VideoPlayer(_videoController!),
-                                VideoProgressIndicator(_videoController!,
-                                    allowScrubbing: true),
-                                Align(
-                                  alignment: Alignment.center,
-                                  child: IconButton(
-                                    icon: Icon(
-                                      _videoController!.value.isPlaying
-                                          ? Icons.pause_circle
-                                          : Icons.play_circle,
-                                      size: 48,
-                                      color: Colors.white,
-                                    ),
-                                    onPressed: () {
-                                      setState(() {
-                                        _videoController!.value.isPlaying
-                                            ? _videoController!.pause()
-                                            : _videoController!.play();
-                                      });
-                                    },
-                                  ),
-                                ),
-                              ],
-                            )
-                          : const Center(child: CircularProgressIndicator()),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-
-                  const Text('Guard Attachments:', style: labelStyle),
-                  const SizedBox(height: 8),
-                  _buildAttachmentPreviews(widget.reportData['guard_attachments']),
-                ]
-
-                // Normal reports
-                else ...[
-                  // 🔽 Student details (read-only)
-                  _buildReadOnlyField(
-                    'Student Name',
-                    widget.reportData['student_name'],
-                    labelStyle,
-                    valueStyle,
-                  ),
-                  const SizedBox(height: 20),
-
-                  _buildReadOnlyField(
-                    'Enrollment No',
-                    widget.reportData['enrollment_number'],
-                    labelStyle,
-                    valueStyle,
-                  ),
-                  const SizedBox(height: 20),
-
-                  _buildReadOnlyField(
-                    'Type',
-                    widget.reportData['type'],
-                    labelStyle,
-                    valueStyle,
-                  ),
-                  const SizedBox(height: 20),
-
-                  _buildReadOnlyField(
-                    'Location',
-                    widget.reportData['location'],
-                    labelStyle,
-                    valueStyle,
-                  ),
-                  const SizedBox(height: 20),
-
-                  _buildReadOnlyField(
-                    'Date',
-                    _formatDate(
-                      (widget.reportData['date'] ??
-                              widget.reportData['date_submitted'] ??
-                              widget.reportData['created_at'])
-                          ?.toString(),
-                    ),
-                    labelStyle,
-                    valueStyle,
-                  ),
-                  const SizedBox(height: 20),
-
-                  _buildReadOnlyField(
-                    'Details of Incident',
-                    widget.reportData['details'],
-                    labelStyle,
-                    valueStyle,
-                  ),
-                  const SizedBox(height: 20),
-
-                  const Text('Attachments:', style: labelStyle),
-                  const SizedBox(height: 8),
-                  _buildAttachmentPreviews(widget.reportData['attachments']),
-                  const SizedBox(height: 28),
-                  const Divider(),
-                  const SizedBox(height: 12),
-
-                  // 🔽 Guard action form (only if not resolved)
+                  /// Update Report Status Section (UNCHANGED FUNCTIONALITY)
                   if (status != 'resolved') ...[
-                    const Text('Update Report Status', style: labelStyle),
+                    const Text(
+                      "Update Report Status",
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+
                     const SizedBox(height: 12),
 
                     DropdownButtonFormField<String>(
@@ -727,6 +621,7 @@ class _GuardReportViewerState extends State<GuardReportViewer> {
                     ),
 
                     const SizedBox(height: 20),
+
                     TextFormField(
                       controller: _remarksController,
                       maxLines: 3,
@@ -744,8 +639,7 @@ class _GuardReportViewerState extends State<GuardReportViewer> {
                     ),
 
                     const SizedBox(height: 20),
-                    const Text('Evidence Attachments:', style: labelStyle),
-                    const SizedBox(height: 8),
+
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -759,6 +653,7 @@ class _GuardReportViewerState extends State<GuardReportViewer> {
                     ),
 
                     const SizedBox(height: 12),
+
                     Row(
                       children: [
                         ElevatedButton.icon(
@@ -776,28 +671,29 @@ class _GuardReportViewerState extends State<GuardReportViewer> {
                     ),
 
                     const SizedBox(height: 24),
+
                     Center(
                       child: ElevatedButton(
                         onPressed: _updateStatus,
                         style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 32, vertical: 14),
                           backgroundColor: Colors.blue,
                         ),
                         child: const Text(
                           'Submit Action',
-                          style: TextStyle(fontSize: 18, color: Colors.white),
+                          style:
+                              TextStyle(fontSize: 18, color: Colors.white),
                         ),
                       ),
                     ),
                   ],
                 ],
-
-              ],
+              ),
             ),
           ),
         ),
       ),
-      )
     );
   }
 }

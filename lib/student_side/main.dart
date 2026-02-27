@@ -5,13 +5,13 @@ import 'package:demo_app/student_side/tutorial_pages.dart';
 import 'package:demo_app/guard_side/main_page.dart';
 import 'package:demo_app/guard_side/tutorial_pages.dart';
 import 'package:demo_app/guard_side/sos_report_viewer.dart'; // notifications
-import 'package:demo_app/student_side/chat_page.dart';        // ✅ NEW import
+import 'package:demo_app/student_side/chat_page.dart';        // NEW import
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'soshandler.dart';
 
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart'; 
-
+import 'package:permission_handler/permission_handler.dart';
 // Firebase
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -22,8 +22,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:demo_app/admin_side/admin_dashboard.dart';
 
-// ✅ Porcupine
-import 'package:porcupine_flutter/porcupine_manager.dart';
 import 'package:flutter/services.dart';
 import 'recording_screen.dart';
 
@@ -79,34 +77,62 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   debugPrint("🔎 Full message payload (background isolate): ${message.toMap()}");
 }
 
-// ✅ Porcupine manager
-PorcupineManager? _porcupineManager;
+// MethodChannel to control and receive events from the native WakeWordService
+const MethodChannel _wakewordChannel = MethodChannel('wakeword_service');
 
-// ✅ Start wake word detection
-Future<void> _startPorcupineListener() async {
+Future<void> _handleNativeWakeWord(Map<dynamic, dynamic>? args) async {
+  debugPrint("🎤 Wake word event received from native service: $args");
+
+  // Always navigate using navigatorKey
+  navigatorKey.currentState?.push(
+    MaterialPageRoute(builder: (_) => const RecordingScreen()),
+  );
+}
+
+Future<void> startPorcupineListener() async {
   try {
-    // Replace '<YOUR_ACCESS_KEY>' with your Picovoice AccessKey
-    _porcupineManager = await PorcupineManager.fromKeywordPaths(
-      '<YOUR_ACCESS_KEY>',
-      ['assets/porcupine/sos.ppn'], // your wake word model
-      (int keywordIndex) async {
-        debugPrint('🎤 Wake word detected! Index: $keywordIndex');
-        // Navigate to RecordingScreen
-        if (navigatorKey.currentState != null) {
-          navigatorKey.currentState!.push(
-            MaterialPageRoute(builder: (_) => const RecordingScreen()),
-          );
-        }
-      },
-      errorCallback: (error) {
-        debugPrint('❌ Porcupine error: $error');
-      },
-    );
-    await _porcupineManager?.start();
-  } on PlatformException catch (e) {
-    debugPrint("❌ Failed to start Porcupine: ${e.message}");
+    // Start native foreground service
+    await _wakewordChannel.invokeMethod('startService');
+    debugPrint("📡 WakeWordService started (native)");
+  } catch (e) {
+    debugPrint("❌ Failed to start WakeWordService: $e");
+  }
+
+  // Optional: handle direct callbacks from native service (kept lightweight)
+  _wakewordChannel.setMethodCallHandler((call) async {
+    if (call.method == 'onWakeWord') {
+      final Map<dynamic, dynamic>? args =
+          call.arguments is Map ? call.arguments as Map : null;
+      await _handleNativeWakeWord(args);
+    }
+  });
+}
+
+void registerSosHandler(BuildContext context) {
+  const MethodChannel sosChannel = MethodChannel('sos_channel');
+
+  sosChannel.setMethodCallHandler((call) async {
+    if (call.method == 'triggerSOS') {
+      // If navigatorKey is available prefer it, otherwise use provided context
+      final navigator = navigatorKey.currentState;
+      if (navigator != null) {
+        navigator.push(MaterialPageRoute(builder: (_) => const RecordingScreen()));
+      } else {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecordingScreen()));
+      }
+    }
+  });
+}
+
+Future<void> stopWakewordService() async {
+  try {
+    await _wakewordChannel.invokeMethod('stopService');
+    debugPrint("🛑 WakeWordService stopped (native)");
+  } catch (e) {
+    debugPrint("❌ Failed to stop WakeWordService: $e");
   }
 }
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -142,17 +168,20 @@ Future<void> main() async {
     onDidReceiveNotificationResponse: (NotificationResponse response) async {
       final payload = response.payload;
       if (payload != null && payload.isNotEmpty) {
-        if (response.payload!.startsWith("chat_")) {
-          final sosId = response.payload!.replaceFirst("chat_", "");
-          final studentId = response.payload!.split("_").length > 2
-              ? response.payload!.split("_")[2]
-              : "";
+        if (payload.startsWith("chat_")) {
+          final sosId = payload.replaceFirst("chat_", "");
+          final studentId = payload.split("_").length > 2 ? payload.split("_")[2] : "";
           navigatorKey.currentState?.push(MaterialPageRoute(
             builder: (_) => ChatPage(
               sosId: sosId,
               guardId: Supabase.instance.client.auth.currentUser?.id ?? "",
               studentId: studentId,
             ),
+          ));
+        } else if (payload == "wakeword_sos") {
+          // 👈 New case for wake word notification
+          navigatorKey.currentState?.push(MaterialPageRoute(
+            builder: (_) => const RecordingScreen(),
           ));
         } else {
           navigatorKey.currentState?.push(MaterialPageRoute(
@@ -197,15 +226,54 @@ Future<void> main() async {
     }
   });
 
-  // ✅ Start Porcupine wake word listener
-  _startPorcupineListener();
 
   runApp(MyApp(navigatorKey: navigatorKey));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   final GlobalKey<NavigatorState> navigatorKey;
   const MyApp({super.key, required this.navigatorKey});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+
+  Future<void> _initWakeWord() async {
+    // Request microphone permission
+    var micStatus = await Permission.microphone.request();
+
+    if (!micStatus.isGranted) {
+      debugPrint("❌ Microphone permission denied");
+      return;
+    }
+
+    // Android 14+ requires this permission too
+    if (await Permission.notification.isDenied) {
+      await Permission.notification.request();
+    }
+
+    // Now safe to start service
+    await startPorcupineListener();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      registerSosHandler(widget.navigatorKey.currentContext ?? context);
+      _initWakeWord();  
+    });
+  }
+
+  @override
+  void dispose() {
+    // Optionally stop the native service when app exits
+    stopWakewordService();
+    super.dispose();
+  }
 
   Future<Widget> _getHomeFuture() async {
     final prefs = await SharedPreferences.getInstance();
@@ -263,7 +331,7 @@ class MyApp extends StatelessWidget {
         }
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          navigatorKey: navigatorKey,
+          navigatorKey: widget.navigatorKey,
           theme: ThemeData(
             primarySwatch: Colors.blue,
             fontFamily: 'Inter',

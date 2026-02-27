@@ -17,7 +17,7 @@ class Demopage1 extends StatefulWidget {
   State<Demopage1> createState() => _DemopageState();
 }
   class _DemopageState extends State<Demopage1> {
-    // 🔄 Initialize immediately to avoid LateInitializationError
+    //  Initialize immediately to avoid LateInitializationError
     late final Stream<List<Map<String, dynamic>>> _reportsStream =
         fetchUserReportsStream();
     late final Stream<List<Map<String, dynamic>>> _sosReportsStream;
@@ -40,7 +40,7 @@ class Demopage1 extends StatefulWidget {
       // no need to call _refreshReports here anymore
     }
 
-    /// ✅ Live stream of reports for the logged-in user
+    ///  Live stream of reports for the logged-in user
     Stream<List<Map<String, dynamic>>> fetchUserReportsStream() {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       if (userId == null) return const Stream.empty();
@@ -260,50 +260,65 @@ class Demopage1 extends StatefulWidget {
                           ),
                           const SizedBox(height: 12),
 
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: resolvedReports.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final report = resolvedReports[index];
-                              final date =
-                                  (report['updated_at'] ?? report['date_submitted'])
-                                      .toString()
-                                      .split('T')[0];
-
-                              return GestureDetector(
-                                onTap: () async {
-                                  final reportWithActions =
-                                      await Supabase.instance.client
-                                          .from('normal_reports')
-                                          .select('*, guard_actions(*)')
-                                          .eq('id', report['id'])
-                                          .single();
-
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ResolvedReportViewer(
-                                        reportData: reportWithActions,
-                                      ),
+                          resolvedReports.isEmpty
+                              ? const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 12),
+                                  child: Center(
+                                    child: Text(
+                                      "There are no resolved reports",
+                                      style: TextStyle(
+                                          fontSize: 16, color: Colors.grey),
                                     ),
-                                  );
-                                },
-                                child: _buildReportCard(
-                                  type: report['type'],
-                                  date: date,
-                                  label: "Resolved On",
-                                  color: const Color.fromARGB(255, 200, 255, 200),
-                                  iconWidget: const Icon(
-                                    Icons.check_circle,
-                                    color: Colors.green,
-                                    size: 28,
                                   ),
+                                )
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: resolvedReports.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final report = resolvedReports[index];
+                                    final date =
+                                        (report['updated_at'] ??
+                                                report['date_submitted'])
+                                            .toString()
+                                            .split('T')[0];
+
+                                    return GestureDetector(
+                                      onTap: () async {
+                                        final reportWithActions =
+                                            await Supabase.instance.client
+                                                .from('normal_reports')
+                                                .select('*, guard_actions(*)')
+                                                .eq('id', report['id'])
+                                                .single();
+
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                ResolvedReportViewer(
+                                              reportData: reportWithActions,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: _buildReportCard(
+                                        type: report['type'],
+                                        date: date,
+                                        label: "Resolved On",
+                                        color: const Color.fromARGB(
+                                            255, 200, 255, 200),
+                                        iconWidget: const Icon(
+                                          Icons.check_circle,
+                                          color: Colors.green,
+                                          size: 28,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
-                          ),
 
                           const SizedBox(height: 24),
 
@@ -313,44 +328,59 @@ class Demopage1 extends StatefulWidget {
                           ),
                           const SizedBox(height: 12),
 
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: submittedReports.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final report = submittedReports[index];
-                              final date =
-                                  (report['updated_at'] ?? report['date_submitted'])
-                                      .toString()
-                                      .split('T')[0];
-
-                              return GestureDetector(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => SubmitReportPage(
-                                        reportData: report,
-                                        isEditable: report['status'] == 'pending',
-                                      ),
+                          submittedReports.isEmpty
+                              ? const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 12),
+                                  child: Center(
+                                    child: Text(
+                                      "There are no submitted reports",
+                                      style: TextStyle(
+                                          fontSize: 16, color: Colors.grey),
                                     ),
-                                  );
-                                },
-                                child: _buildReportCard(
-                                  type: report['type'],
-                                  date: date,
-                                  label: "Submitted On",
-                                  color: const Color.fromARGB(255, 255, 220, 220),
-                                  iconWidget: const Icon(
-                                    Icons.access_time,
-                                    color: Colors.red,
-                                    size: 28,
                                   ),
+                                )
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: submittedReports.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final report = submittedReports[index];
+                                    final date =
+                                        (report['updated_at'] ??
+                                                report['date_submitted'])
+                                            .toString()
+                                            .split('T')[0];
+
+                                    return GestureDetector(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => SubmitReportPage(
+                                              reportData: report,
+                                              isEditable:
+                                                  report['status'] == 'pending',
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: _buildReportCard(
+                                        type: report['type'],
+                                        date: date,
+                                        label: "Submitted On",
+                                        color: const Color.fromARGB(
+                                            255, 255, 220, 220),
+                                        iconWidget: const Icon(
+                                          Icons.access_time,
+                                          color: Colors.red,
+                                          size: 28,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
-                          ),
                         ],
                       );
                     },
@@ -382,42 +412,58 @@ class Demopage1 extends StatefulWidget {
                           ),
                           const SizedBox(height: 12),
 
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: pending.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final r = pending[index];
-                              return GestureDetector(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => SosConfirmationScreen(
-                                        sosId: r['id'].toString(),
-                                        guardId:
-                                            r['assigned_guard_id']?.toString() ?? '',
-                                        studentId:
-                                            r['user_id']?.toString() ?? '',
-                                      ),
+                          pending.isEmpty
+                              ? const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 12),
+                                  child: Center(
+                                    child: Text(
+                                      "There are no pending SOS alerts",
+                                      style: TextStyle(
+                                          fontSize: 16, color: Colors.grey),
                                     ),
-                                  );
-                                },
-                                child: _buildSosCard(
-                                  title: "SOS",
-                                  label: "View details",
-                                  dateText: _fmtDateTime(r['created_at']),
-                                  color: const Color.fromARGB(255, 255, 240, 200),
-                                  iconWidget: const Icon(
-                                    Icons.warning_amber_rounded,
-                                    color: Colors.orange,
-                                    size: 28,
                                   ),
+                                )
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: pending.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final r = pending[index];
+                                    return GestureDetector(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                SosConfirmationScreen(
+                                              sosId: r['id'].toString(),
+                                              guardId: r['assigned_guard_id']
+                                                      ?.toString() ??
+                                                  '',
+                                              studentId:
+                                                  r['user_id']?.toString() ?? '',
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: _buildSosCard(
+                                        title: "SOS",
+                                        label: "View details",
+                                        dateText:
+                                            _fmtDateTime(r['created_at']),
+                                        color: const Color.fromARGB(
+                                            255, 255, 240, 200),
+                                        iconWidget: const Icon(
+                                          Icons.warning_amber_rounded,
+                                          color: Colors.orange,
+                                          size: 28,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
-                          ),
 
                           const SizedBox(height: 24),
 
@@ -427,37 +473,54 @@ class Demopage1 extends StatefulWidget {
                           ),
                           const SizedBox(height: 12),
 
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: history.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final r = history.elementAt(index);
-                              return GestureDetector(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          ResolvedSosViewer(reportData: r),
+                          history.isEmpty
+                              ? const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 12),
+                                  child: Center(
+                                    child: Text(
+                                      "There is no SOS report history",
+                                      style: TextStyle(
+                                          fontSize: 16, color: Colors.grey),
                                     ),
-                                  );
-                                },
-                                child: _buildSosCard(
-                                  title: "SOS — ${r['resolution_status']}",
-                                  label: "Resolved on",
-                                  dateText: _fmtDateTime(r['resolved_at']),
-                                  color: const Color.fromARGB(255, 200, 255, 200),
-                                  iconWidget: const Icon(
-                                    Icons.check_circle,
-                                    color: Colors.green,
-                                    size: 28,
                                   ),
+                                )
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: history.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final r = history.elementAt(index);
+                                    return GestureDetector(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                ResolvedSosViewer(
+                                              reportData: r,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: _buildSosCard(
+                                        title:
+                                            "SOS — ${r['resolution_status']}",
+                                        label: "Resolved on",
+                                        dateText:
+                                            _fmtDateTime(r['resolved_at']),
+                                        color: const Color.fromARGB(
+                                            255, 200, 255, 200),
+                                        iconWidget: const Icon(
+                                          Icons.check_circle,
+                                          color: Colors.green,
+                                          size: 28,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
-                          ),
                         ],
                       );
                     },

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -31,17 +32,32 @@ class _StudentTrackingPageState extends State<StudentTrackingPage> {
   double? _distance;
   String? _lastUpdated;
 
-  // 🔑 OpenRouteService API key (FREE, no billing)
+  Timer? _pollTimer;
+
+  // ORS key (same usage pattern as guard side)
   final String _orsApiKey = 'YOUR_ORS_API_KEY';
 
   @override
   void initState() {
     super.initState();
-    _fetchInitialGuardLocation();
-    _subscribeToGuardLocation();
+    _fetchGuardLocation();
+    _startPolling();
   }
 
-  Future<void> _fetchInitialGuardLocation() async {
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  // ✅ Poll every 30 seconds instead of realtime
+  void _startPolling() {
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _fetchGuardLocation();
+    });
+  }
+
+  Future<void> _fetchGuardLocation() async {
     try {
       final response = await supabase
           .from('guard_details')
@@ -49,59 +65,23 @@ class _StudentTrackingPageState extends State<StudentTrackingPage> {
           .eq('user_id', widget.guardUserId)
           .maybeSingle();
 
-      if (response != null &&
-          response['last_lat'] != null &&
-          response['last_lng'] != null) {
-        _lastUpdated = response['last_updated'];
-        _updateGuardLocation(
-          (response['last_lat'] as num).toDouble(),
-          (response['last_lng'] as num).toDouble(),
-        );
+      if (response == null ||
+          response['last_lat'] == null ||
+          response['last_lng'] == null) {
+        return;
       }
+
+      _lastUpdated = response['last_updated'];
+
+      await _updateGuardLocation(
+        (response['last_lat'] as num).toDouble(),
+        (response['last_lng'] as num).toDouble(),
+      );
     } catch (_) {}
   }
 
-  void _subscribeToGuardLocation() {
-    final channel = supabase.channel('guard_location_channel');
-
-    channel.onPostgresChanges(
-      event: PostgresChangeEvent.insert,
-      schema: 'public',
-      table: 'guard_locations',
-      callback: (payload) {
-        if (payload.newRecord['user_id'].toString() ==
-            widget.guardUserId) {
-          _lastUpdated = payload.newRecord['timestamp'];
-          _updateGuardLocation(
-            (payload.newRecord['lat'] as num).toDouble(),
-            (payload.newRecord['lng'] as num).toDouble(),
-          );
-        }
-      },
-    );
-
-    channel.onPostgresChanges(
-      event: PostgresChangeEvent.update,
-      schema: 'public',
-      table: 'guard_locations',
-      callback: (payload) {
-        if (payload.newRecord['user_id'].toString() ==
-            widget.guardUserId) {
-          _lastUpdated = payload.newRecord['timestamp'];
-          _updateGuardLocation(
-            (payload.newRecord['lat'] as num).toDouble(),
-            (payload.newRecord['lng'] as num).toDouble(),
-          );
-        }
-      },
-    );
-
-    channel.subscribe();
-  }
-
   Future<void> _updateGuardLocation(double lat, double lng) async {
-    final studentPos =
-        LatLng(widget.studentLat, widget.studentLng);
+    final studentPos = LatLng(widget.studentLat, widget.studentLng);
     LatLng guardPos = LatLng(lat, lng);
 
     final meters = Geolocator.distanceBetween(
@@ -111,9 +91,9 @@ class _StudentTrackingPageState extends State<StudentTrackingPage> {
       guardPos.longitude,
     );
 
+    // Same close-distance handling as guard side
     if (meters < 10) {
-      guardPos =
-          LatLng(guardPos.latitude + 0.0001, guardPos.longitude);
+      guardPos = LatLng(guardPos.latitude + 0.0001, guardPos.longitude);
       _routePoints.clear();
     } else {
       await _fetchRoute(studentPos, guardPos);
@@ -125,37 +105,26 @@ class _StudentTrackingPageState extends State<StudentTrackingPage> {
     setState(() {});
   }
 
-  Future<void> _fetchRoute(
-      LatLng start, LatLng end) async {
+  // Same routing style, but NOT called aggressively
+  Future<void> _fetchRoute(LatLng start, LatLng end) async {
     final url = Uri.parse(
-      'https://api.openrouteservice.org/v2/directions/driving-car',
+      'https://api.openrouteservice.org/v2/directions/driving-car'
+      '?api_key=$_orsApiKey'
+      '&start=${start.longitude},${start.latitude}'
+      '&end=${end.longitude},${end.latitude}',
     );
 
-    final response = await http.post(
-      url,
-      headers: {
-        'Authorization': _orsApiKey,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'coordinates': [
-          [start.longitude, start.latitude],
-          [end.longitude, end.latitude],
-        ]
-      }),
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      final coords =
-          data['features'][0]['geometry']['coordinates'];
-
-      _routePoints = coords
-          .map<LatLng>((c) => LatLng(c[1], c[0]))
-          .toList();
-    } else {
+    final response = await http.get(url);
+    if (response.statusCode != 200) {
       _routePoints.clear();
+      return;
     }
+
+    final data = jsonDecode(response.body);
+    final coords = data['features'][0]['geometry']['coordinates'];
+
+    _routePoints =
+        coords.map<LatLng>((c) => LatLng(c[1], c[0])).toList();
   }
 
   String _formatTimestamp(String? iso) {
@@ -170,93 +139,88 @@ class _StudentTrackingPageState extends State<StudentTrackingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final hasGuard = _guardPos != null;
+    if (_guardPos == null) {
+      return const Scaffold(
+        body: Center(child: Text("Waiting for guard location...")),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text("Guard Tracking")),
-      body: !hasGuard
-          ? const Center(child: Text("Waiting for guard location..."))
-          : Column(
+      body: Column(
+        children: [
+          Expanded(
+            child: FlutterMap(
+              options: MapOptions(
+                initialCenter:
+                    LatLng(widget.studentLat, widget.studentLng),
+                initialZoom: 14,
+              ),
               children: [
-                Expanded(
-                  child: FlutterMap(
-                    options: MapOptions(
-                      initialCenter: LatLng(
-                        widget.studentLat,
-                        widget.studentLng,
-                      ),
-                      initialZoom: 14,
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName:
-                            'com.example.app',
-                      ),
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: LatLng(
-                              widget.studentLat,
-                              widget.studentLng,
-                            ),
-                            width: 40,
-                            height: 40,
-                            child: const Icon(
-                              Icons.person_pin_circle,
-                              color: Colors.red,
-                              size: 40,
-                            ),
-                          ),
-                          Marker(
-                            point: _guardPos!,
-                            width: 40,
-                            height: 40,
-                            child: const Icon(
-                              Icons.security,
-                              color: Colors.blue,
-                              size: 40,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (_routePoints.isNotEmpty)
-                        PolylineLayer(
-                          polylines: [
-                            Polyline(
-                              points: _routePoints,
-                              strokeWidth: 4,
-                              color: Colors.blue,
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
+                TileLayer(
+                  urlTemplate:
+                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.your.app',
                 ),
-                if (_distance != null)
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                      children: [
-                        Text(
-                          "Guard is ${_distance!.toStringAsFixed(2)} km away",
-                          style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold),
-                        ),
-                        if (_lastUpdated != null)
-                          Text(
-                            "Last updated: ${_formatTimestamp(_lastUpdated)}",
-                            style: const TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey),
-                          ),
-                      ],
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point:
+                          LatLng(widget.studentLat, widget.studentLng),
+                      width: 40,
+                      height: 40,
+                      child: const Icon(
+                        Icons.person_pin_circle,
+                        color: Colors.red,
+                        size: 40,
+                      ),
                     ),
+                    Marker(
+                      point: _guardPos!,
+                      width: 40,
+                      height: 40,
+                      child: const Icon(
+                        Icons.security,
+                        color: Colors.blue,
+                        size: 40,
+                      ),
+                    ),
+                  ],
+                ),
+                if (_routePoints.isNotEmpty)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: _routePoints,
+                        strokeWidth: 4,
+                        color: Colors.blue,
+                      ),
+                    ],
                   ),
               ],
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              children: [
+                if (_distance != null)
+                  Text(
+                    "Guard is ${_distance!.toStringAsFixed(2)} km away",
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                if (_lastUpdated != null)
+                  Text(
+                    "Last updated: ${_formatTimestamp(_lastUpdated)}",
+                    style: const TextStyle(
+                        fontSize: 14, color: Colors.grey),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

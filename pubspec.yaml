@@ -55,7 +55,6 @@ dependencies:
   excel: ^4.0.6
   csv: ^5.0.0
   file_picker: ^10.3.8
-  porcupine_flutter: ^2.0.0
   flutter_map: ^6.1.0
   latlong2: ^0.9.0
 
@@ -85,6 +84,8 @@ dev_dependencies:
 flutter:
   assets:
     - lib/assets/images/
+    - assets\porcupine\sos.ppn
+
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

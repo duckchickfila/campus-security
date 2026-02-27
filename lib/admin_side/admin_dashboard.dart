@@ -222,6 +222,136 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
+  Future<void> _uploadStudentRegistry() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv', 'xlsx'],
+        withData: true,
+      );
+
+      if (result == null || result.files.isEmpty) {
+        throw Exception('No file selected');
+      }
+
+      final file = result.files.single;
+
+      if (file.bytes == null) {
+        throw Exception('File data is empty');
+      }
+
+      final List<Map<String, dynamic>> students = [];
+
+      // ================= CSV =================
+      if (file.extension == 'csv') {
+        final content = utf8.decode(file.bytes!);
+        final rows = const CsvToListConverter().convert(content);
+
+        if (rows.isEmpty) {
+          throw Exception('CSV file is empty');
+        }
+
+        final headers = rows.first
+            .map((e) => e.toString().toLowerCase().trim())
+            .toList();
+
+        final enrollmentIdx = headers.indexOf('enrollment_no');
+        final emailIdx = headers.indexOf('email');
+
+        if (enrollmentIdx == -1 || emailIdx == -1) {
+          throw Exception('CSV must contain enrollment_no and email columns');
+        }
+
+        for (int i = 1; i < rows.length; i++) {
+          final row = rows[i];
+
+          final enrollment =
+              enrollmentIdx < row.length ? row[enrollmentIdx]?.toString().trim() : null;
+          final email =
+              emailIdx < row.length ? row[emailIdx]?.toString().trim() : null;
+
+          if (enrollment == null || enrollment.isEmpty) continue;
+          if (email == null || email.isEmpty) continue;
+
+          students.add({
+            'enrollment_no': enrollment,
+            'email': email,
+            'is_active': true,
+          });
+        }
+      }
+
+      // ================= XLSX =================
+      else if (file.extension == 'xlsx') {
+        final excel = Excel.decodeBytes(file.bytes!);
+
+        if (excel.tables.isEmpty) {
+          throw Exception('Excel file has no sheets');
+        }
+
+        final sheet = excel.tables.values.first;
+        if (sheet == null || sheet.rows.isEmpty) {
+          throw Exception('Excel sheet is empty');
+        }
+
+        final headers = sheet.rows.first
+            .map((e) => e?.value.toString().toLowerCase().trim() ?? '')
+            .toList();
+
+        final enrollmentIdx = headers.indexOf('enrollment_no');
+        final emailIdx = headers.indexOf('email');
+
+        if (enrollmentIdx == -1 || emailIdx == -1) {
+          throw Exception('XLSX must contain enrollment_no and email columns');
+        }
+
+        for (int i = 1; i < sheet.rows.length; i++) {
+          final row = sheet.rows[i];
+
+          final enrollment = enrollmentIdx < row.length
+              ? row[enrollmentIdx]?.value.toString().trim()
+              : null;
+
+          final email = emailIdx < row.length
+              ? row[emailIdx]?.value.toString().trim()
+              : null;
+
+          if (enrollment == null || enrollment.isEmpty) continue;
+          if (email == null || email.isEmpty) continue;
+
+          students.add({
+            'enrollment_no': enrollment,
+            'email': email,
+            'is_active': true,
+          });
+        }
+      } else {
+        throw Exception('Unsupported file format');
+      }
+
+      if (students.isEmpty) {
+        throw Exception('No valid student records found');
+      }
+
+      await supabase.from('student_registry').upsert(
+        students,
+        onConflict: 'enrollment_no',
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Student registry uploaded successfully'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Upload failed: $e')),
+      );
+    }
+  }
+
+
   // ============ UI ============
   @override
   Widget build(BuildContext context) {
@@ -268,6 +398,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 ),
               ),
 
+              const SizedBox(height: 24),
+
               const SizedBox(height: 12),
               const Text(
                 'Location establishment required for authorizing campus zone',
@@ -278,6 +410,38 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   fontWeight: FontWeight.w500,
                 ),
               ),
+              
+              const SizedBox(height: 12),
+
+              // ===== ADDITIVE: STUDENT REGISTRY UPLOAD BUTTON =====
+              ElevatedButton.icon(
+                onPressed: _uploadStudentRegistry,
+                icon: const Icon(Icons.upload_file, color: Colors.white),
+                label: const Text(
+                  'Upload Student Registry',
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  elevation: 6,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+              const Text(
+                'Note: File must include student enrollment_no and email columns.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: Colors.black54),
+              ),
+
+              const SizedBox(height: 40),
 
               const SizedBox(height: 16),
               // ====== CAMPUS RADIUS SLIDER ======

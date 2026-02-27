@@ -1,4 +1,3 @@
-// lib/guard_side/resolve_report_page.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -91,7 +90,8 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
     for (final file in evidenceFiles) {
       final filename = p.basename(file.path);
       final path = 'sos/$reportId/$filename';
-      await bucket.upload(path, file, fileOptions: const FileOptions(upsert: true));
+      await bucket.upload(path, file,
+          fileOptions: const FileOptions(upsert: true));
       final publicUrl = bucket.getPublicUrl(path);
       urls.add(publicUrl);
     }
@@ -99,9 +99,7 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
   }
 
   Future<void> _uploadSOSReport() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
     final reportId = widget.reportData['id'];
     if (reportId == null) {
@@ -112,6 +110,7 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
     }
 
     List<String> urls = [];
+
     try {
       if (evidenceFiles.isNotEmpty) {
         urls = await _uploadEvidence(reportId.toString());
@@ -126,7 +125,6 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
       final guardId = _supabase.auth.currentUser?.id;
 
       final payload = {
-        // keep existing student info
         'student_name': widget.reportData['student_name'],
         'enrollment_number': widget.reportData['enrollment_number'],
         'contact_number': widget.reportData['contact_number'],
@@ -134,7 +132,6 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
         'lat': widget.reportData['lat'],
         'lng': widget.reportData['lng'],
 
-        // resolution fields
         'status': 'resolved',
         'resolved_at': DateTime.now().toIso8601String(),
         'resolved_by': guardId,
@@ -143,12 +140,10 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
         'guard_attachments': urls,
       };
 
-      // ✅ Increment false_alarm properly
       if (selectedStatus == 'false_alarm') {
         final userId = widget.reportData['user_id'];
         if (userId != null) {
           try {
-            // Sum false_alarm from all previous reports of this student
             final result = await _supabase
                 .from('sos_reports')
                 .select('false_alarm')
@@ -158,15 +153,15 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
             if (result != null && result is List) {
               totalFalseAlarms = result.fold<int>(
                 0,
-                (prev, element) => prev + (element['false_alarm'] as int? ?? 0),
+                (prev, element) =>
+                    prev + (element['false_alarm'] as int? ?? 0),
               );
             }
 
-            // Increment by 1 for this false alarm
             payload['false_alarm'] = totalFalseAlarms + 1;
           } catch (e) {
             debugPrint("❌ Failed to increment false_alarm: $e");
-            payload['false_alarm'] = 1; // fallback
+            payload['false_alarm'] = 1;
           }
         }
       }
@@ -177,52 +172,115 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
           .eq('id', reportId);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('SOS report uploaded successfully')),
-      );
+        const SnackBar(content: Text('SOS report uploaded successfully')));
 
       if (mounted) Navigator.pop(context);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to upload SOS report: $e')),
-      );
+        SnackBar(content: Text('Failed to upload SOS report: $e')));
     }
   }
 
-
-
-  Widget _buildReadOnlyField(String label, String? value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
-        const SizedBox(height: 6),
-        Text(value ?? 'N/A',
-            style: const TextStyle(
-                fontSize: 18, fontWeight: FontWeight.w600, color: Colors.black87)),
-      ],
+  Widget _readOnlyField(String label, String? value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style:
+                const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.grey),
+            ),
+            child: Text(
+              value ?? '—',
+              style: const TextStyle(
+                  fontSize: 19, fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _previewLocalFile(File file) {
     final lower = file.path.toLowerCase();
-    final isImage = lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png');
+    final isImage = lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png');
+
     if (isImage) {
       return Image.file(file, fit: BoxFit.cover);
     }
-    return const Center(child: Icon(Icons.videocam, size: 40, color: Colors.blue));
+
+    return const Center(
+        child: Icon(Icons.videocam, size: 40, color: Colors.blue));
+  }
+
+  Widget _attachmentsSection() {
+    if (evidenceFiles.isEmpty) return const SizedBox();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "Attachments",
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.grey),
+            ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: evidenceFiles.map((f) {
+                return Container(
+                  width: 90,
+                  height: 90,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _previewLocalFile(f),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final report = widget.reportData;
 
-    // Normalize and validate initial status
     final currentStatus = report['status']?.toString().toLowerCase();
     final validStatuses = statuses.map((s) => s.toLowerCase()).toList();
-    if (selectedStatus == null || !validStatuses.contains(selectedStatus!.toLowerCase())) {
-      selectedStatus = validStatuses.contains(currentStatus) ? currentStatus : null;
+
+    if (selectedStatus == null ||
+        !validStatuses.contains(selectedStatus!.toLowerCase())) {
+      selectedStatus =
+          validStatuses.contains(currentStatus) ? currentStatus : null;
     }
 
     return Scaffold(
@@ -235,19 +293,18 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildReadOnlyField('Student', report['student_name']),
-                const SizedBox(height: 12),
-                _buildReadOnlyField('Enrollment No', report['enrollment_number']),
-                const SizedBox(height: 12),
-                _buildReadOnlyField('Contact No', report['contact_number']),
-                const SizedBox(height: 12),
-                _buildReadOnlyField('Location', _reverseAddress ?? report['location']),
-                const SizedBox(height: 12),
-                _buildReadOnlyField('Status', report['status']),
+                _readOnlyField('Student', report['student_name']),
+                _readOnlyField('Enrollment No', report['enrollment_number']),
+                _readOnlyField('Contact No', report['contact_number']),
+                _readOnlyField(
+                    'Location', _reverseAddress ?? report['location']),
+                _readOnlyField('Status', report['status']),
+
                 const SizedBox(height: 24),
 
                 const Text('Guard Action',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
 
                 DropdownButtonFormField<String>(
@@ -258,19 +315,23 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
                             child: Text(
                               s,
                               style: const TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.w600),
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600),
                             ),
                           ))
                       .toList(),
-                  onChanged: (val) => setState(() => selectedStatus = val),
+                  onChanged: (val) =>
+                      setState(() => selectedStatus = val),
                   decoration: InputDecoration(
                     labelText: 'Update Status',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),
-                  validator: (val) => val == null ? 'Please select a status' : null,
+                  validator: (val) =>
+                      val == null ? 'Please select a status' : null,
                 ),
+
                 const SizedBox(height: 20),
 
                 TextFormField(
@@ -285,7 +346,16 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
                   validator: (v) =>
                       v == null || v.trim().isEmpty ? 'Required' : null,
                 ),
-                const SizedBox(height: 12),
+
+                const SizedBox(height: 20),
+
+                const Text(
+                  "Evidence",
+                  style:
+                      TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+
+                const SizedBox(height: 8),
 
                 Wrap(
                   spacing: 8,
@@ -301,19 +371,13 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
                       label: const Text('Add Video'),
                       onPressed: _pickVideo,
                     ),
-                    if (evidenceFiles.isNotEmpty)
-                      ...evidenceFiles.map((f) => Container(
-                            width: 90,
-                            height: 90,
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: _previewLocalFile(f),
-                          )),
                   ],
                 ),
+
+                const SizedBox(height: 12),
+
+                _attachmentsSection(),
+
                 const SizedBox(height: 16),
 
                 Center(
@@ -321,11 +385,11 @@ class _ResolveReportPageState extends State<ResolveReportPage> {
                     width: double.infinity,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: 16),
                         textStyle: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold),
                       ),
                       onPressed: _uploadSOSReport,
                       child: const Text('Upload SOS Report'),
